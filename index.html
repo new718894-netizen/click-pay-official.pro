@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClickPay Wallet & Task Hub</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-color: #050b14;
+            --card-bg: #0d1527;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #1e293b;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        body.business-theme {
+            --bg-color: #09090b;
+            --card-bg: #121215;
+            --primary: #f59e0b;
+            --primary-hover: #d97706;
+            --border: #27272a;
+            --accent: #3b82f6;
+        }
+
+        body.worker-theme {
+            --bg-color: #040d1a;
+            --card-bg: #0b172a;
+            --primary: #10b981;
+            --primary-hover: #059669;
+            --border: #1e293b;
+            --accent: #8b5cf6;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-light);
+            padding-bottom: 95px;
+            transition: background-color 0.3s ease;
+        }
+
+        header {
+            background: var(--card-bg);
+            padding: 14px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        header h1 { font-size: 13px; color: var(--primary); font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        .container { max-width: 600px; margin: 15px auto; padding: 0 12px; }
+        .section { display: none; animation: fadeIn 0.25s ease-in-out; }
+        .section.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        .section-title {
+            font-size: 13px;
+            margin-bottom: 12px;
+            color: var(--primary);
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .action-btn {
+            background: var(--primary);
+            color: #ffffff;
+            border: none;
+            padding: 11px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .action-btn:hover { background: var(--primary-hover); }
+        .action-btn:active { transform: scale(0.98); }
+        .action-btn.secondary { background: var(--border); color: var(--text-light); border: 1px solid rgba(255,255,255,0.08); }
+        .action-btn.secondary:hover { background: #334155; }
+        .action-btn.danger { background: var(--danger); }
+        .action-btn:disabled { background: #1e293b; color: #475569; cursor: not-allowed; transform: none; }
+
+        .box {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+            margin-top: 15px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+        }
+
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
+        input, select, textarea {
+            width: 100%;
+            padding: 11px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: white;
+            font-size: 12px;
+            transition: border-color 0.2s;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+
+        .inline-alert { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #fca5a5; padding: 10px; border-radius: 8px; font-size: 11px; margin-top: 10px; text-align: center; font-weight: bold; display: none; }
+        .inline-success { background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #6ee7b7; padding: 10px; border-radius: 8px; font-size: 11px; margin-top: 10px; text-align: center; font-weight: bold; display: none; }
+
+        /* ClickPay Wallet Card (VSA Style - Wide & Sleek) */
+        .wallet-card {
+            background: linear-gradient(135deg, #0f172a, #1e293b, #0f172a);
+            border: 1px solid var(--primary);
+            border-radius: 16px;
+            padding: 18px;
+            margin-bottom: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            position: relative;
+            overflow: hidden;
+        }
+        .wallet-card::before {
+            content: '';
+            position: absolute;
+            top: -50px; right: -50px;
+            width: 120px; height: 120px;
+            background: var(--primary);
+            opacity: 0.1;
+            border-radius: 50%;
+        }
+        .wallet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .wallet-chip { width: 32px; height: 24px; background: linear-gradient(135deg, #f59e0b, #d97706); border-radius: 4px; }
+        .wallet-balances { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 12px; }
+        .wallet-bal-box h4 { font-size: 9px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 2px; }
+        .wallet-bal-box div { font-size: 13px; font-weight: 800; color: var(--primary); }
+
+        /* Star Rating UI inside task */
+        .star-rating { display: flex; gap: 4px; justify-content: center; margin: 8px 0; }
+        .star { font-size: 18px; cursor: pointer; color: #475569; transition: color 0.2s; }
+        .star.selected { color: var(--warning); }
+
+        /* Gateway Choice */
+        .gateway-chooser {
+            background: radial-gradient(circle at center, rgba(59,130,246,0.1) 0%, rgba(5,11,20,0.9) 100%);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 25px 15px;
+            text-align: center;
+        }
+        .role-choice-btn {
+            background: linear-gradient(135deg, var(--card-bg), rgba(0,0,0,0.5));
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+            margin: 12px 0;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .role-choice-btn:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+        .role-choice-btn h3 { font-size: 15px; color: var(--text-light); margin-bottom: 3px; }
+        .role-choice-btn p { font-size: 11px; color: var(--text-muted); }
+
+        /* Nav Bar */
+        .nav-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: var(--card-bg);
+            border-top: 1px solid var(--border);
+            display: flex; justify-content: space-around;
+            padding: 8px 4px 12px; z-index: 100;
+            box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.6);
+        }
+        .nav-item {
+            background: none; border: none; color: var(--text-muted);
+            font-size: 10px; font-weight: 600; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; gap: 3px;
+            padding: 6px; border-radius: 8px; flex: 1; transition: color 0.2s;
+        }
+        .nav-item span:first-child { font-size: 18px; }
+        .nav-item.active { color: var(--primary); font-weight: bold; }
+
+        .toast {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.95); color: white; padding: 10px 20px; border-radius: 8px;
+            border: 1px solid var(--border); font-size: 12px; font-weight: bold; z-index: 1000;
+            display: none; box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+
+        .view-stats {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(0,0,0,0.3); padding: 6px 10px; border-radius: 6px; margin-top: 8px; font-size: 10px; font-weight: bold;
+        }
+        .live-view { color: var(--danger); display: flex; align-items: center; gap: 4px; }
+        .live-view .dot { width: 5px; height: 5px; background: var(--danger); border-radius: 50%; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+        .total-view { color: var(--primary); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>CLICKPAY HUB</h1>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <a href="https://t.me/ZEROPLUSFOR" target="_blank" style="font-size:10px; background:var(--primary); color:#000; padding:4px 8px; border-radius:6px; font-weight:bold; text-decoration:none;">💬 Contact Admin</a>
+        </div>
+    </header>
+
+    <div id="appToast" class="toast">Message</div>
+
+    <div class="container">
+
+        <!-- 0. MANDATORY ROLE SELECT & GATEWAY -->
+        <div id="gateway-section" class="section active">
+            <div class="gateway-chooser">
+                <div style="font-size: 18px; font-weight: 900; color: var(--primary); margin-bottom: 6px;">WELCOME TO CLICKPAY</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
+                    Select your platform role to proceed / እባክዎ ሚናዎን ይምረጡ
+                </div>
+
+                <div class="role-choice-btn" onclick="selectRoleIntent('Worker')">
+                    <div style="font-size: 28px;">👷</div>
+                    <div>
+                        <h3>Worker (ሰራተኛ)</h3>
+                        <p>Complete social tasks, earn rewards & withdraw instantly.</p>
+                    </div>
+                </div>
+
+                <div class="role-choice-btn" onclick="selectRoleIntent('Business Owner')">
+                    <div style="font-size: 28px;">💼</div>
+                    <div>
+                        <h3>Business Owner (የቢዝነስ ባለቤት)</h3>
+                        <p>Launch targeted promotional campaigns & grow your network.</p>
+                    </div>
+                </div>
+
+                <div style="margin-top: 15px; font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px;">
+                    Digital Marketing & Task Automation Network
+                </div>
+                <div style="margin-top: 25px; border-top: 1px solid var(--border); padding-top: 15px; font-size: 10px; color: #64748b;">
+                    © መብቱ በህግ የተጠበቀ ነው (All Rights Reserved)
+                </div>
+            </div>
+        </div>
+
+        <!-- CHANNEL & BOT JOIN GATEWAY -->
+        <div id="channel-gate-section" class="section">
+            <div class="box" style="border: 1px solid var(--primary); text-align: center;">
+                <h3 style="color: var(--primary); margin-bottom: 10px;" id="gateTitle">📢 Mandatory Telegram Gateway</h3>
+                <div style="font-size: 11px; line-height: 1.6; color: var(--text-muted); margin-bottom: 20px;">
+                    መቀላቀል ግዴታ ነው! ከመመዝገብዎ በፊት ኦፊሴላዊውን ቻናል ጆይን ይበሉ እንዲሁም ቦቱን ስታርት ያድርጉ።
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <a href="https://t.me/click_Pay_official_Channel" target="_blank" class="action-btn secondary" onclick="markJoined('channel')">📢 1. Join Official Channel</a>
+                    <a href="https://t.me/CLIKPAY_BOT" target="_blank" class="action-btn secondary" onclick="markJoined('bot')">🤖 2. Start Telegram Bot</a>
+                    <button class="action-btn" style="width:100%; padding:12px; margin-top:5px;" onclick="proceedAfterGateway()">✅ ቀጥል / Proceed to Registration</button>
+                </div>
+                <div id="gateAlert" class="inline-alert">⚠️ እባክዎ ቻናሉን ጆይን እና ቦቱን ስታርት ያድርጉ!</div>
+            </div>
+        </div>
+
+        <!-- 1. REGISTRATION -->
+        <div id="auth-section" class="section">
+            <div class="box">
+                <div class="section-title"><span id="regTitleHeading">🔐 Account Registration</span></div>
+                
+                <div class="form-group"><label>Full Name / ሙሉ ስም</label><input type="text" id="regFullName" placeholder="Enter your full name"></div>
+                
+                <div class="form-group" id="regBizNameGroup" style="display:none;">
+                    <label>Business Name / የድርጅት ስም</label>
+                    <input type="text" id="regBizName" placeholder="Enter business name">
+                </div>
+
+                <div class="form-group"><label>Email / ኢሜል አድራሻ</label><input type="email" id="regEmail" placeholder="user@gmail.com"></div>
+                <div class="form-group"><label>Phone Number / ስልክ ቁጥር (ግዴታ)</label><input type="text" id="regPhone" placeholder="09xxxxxxxx"></div>
+                <div class="form-group"><label>Telegram Username / ቴሌግራም ዩዘርኔም</label><input type="text" id="regTgUser" placeholder="@username"></div>
+                
+                <button class="action-btn" style="width:100%; padding:12px; margin-top:10px;" onclick="handleUserRegistration()">Register & Access Hub / ይመዝገቡ</button>
+                <div id="authAlertBox" class="inline-alert">Please fill in all required fields correctly!</div>
+            </div>
+        </div>
+
+        <!-- 2. BUSINESS DASHBOARD -->
+        <div id="business-dashboard" class="section">
+            <div style="font-size: 13px; font-weight: bold; color: var(--primary); margin-bottom: 12px; background: rgba(0,0,0,0.3); padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                <span>💼 <span id="dashBusinessFullName" style="color: #fff;">--</span></span>
+                <span style="font-size: 10px; background: var(--primary); color: #000; padding: 2px 6px; border-radius: 4px; font-weight:bold;">PRO BUSINESS</span>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin: 15px 0; background: rgba(0,0,0,0.2); border-radius: 12px; padding: 5px; border: 1px solid var(--border);">
+              <button onclick="switchBizTab('tasks')" id="biz-tasks-tab-btn" style="flex: 1; padding: 10px; border: none; background: var(--primary); color: #000; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer;">📋 Active Tasks</button>
+              <button onclick="switchBizTab('promos')" id="biz-promos-tab-btn" style="flex: 1; padding: 10px; border: none; background: transparent; color: var(--text-light); border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer;">📢 Network Promos</button>
+            </div>
+
+            <div id="biz-tasks-wrap">
+                <div class="section-title"><span>📋 Tasks & Reach Network</span></div>
+                <div id="business-tasks-container">Loading tasks...</div>
+            </div>
+
+            <div id="biz-promos-wrap" style="display: none;">
+                <div class="section-title"><span>📢 Professional Promotions Feed</span></div>
+                <div id="business-promos-container">Loading promotions...</div>
+            </div>
+        </div>
+
+        <!-- 3. WORKER DASHBOARD & WALLET -->
+        <div id="worker-dashboard" class="section">
+            
+            <!-- ClickPay Wallet Card (VSA Style) -->
+            <div class="wallet-card">
+                <div class="wallet-header">
+                    <div>
+                        <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px;">ClickPay Wallet</div>
+                        <div style="font-size: 14px; font-weight: bold; color: #fff;" id="walletWorkerName">--</div>
+                    </div>
+                    <div class="wallet-chip"></div>
+                </div>
+
+                <div class="wallet-balances">
+                    <div class="wallet-bal-box">
+                        <h4>Points</h4>
+                        <div id="wCardPoints">0 Pts</div>
+                    </div>
+                    <div class="wallet-bal-box">
+                        <h4>ETB</h4>
+                        <div id="wCardEtb">0.00 Br</div>
+                    </div>
+                    <div class="wallet-bal-box">
+                        <h4>USD</h4>
+                        <div id="wCardUsd">$0.00</div>
+                    </div>
+                </div>
+
+                <div style="font-size: 9px; color: var(--text-muted); display: flex; justify-content: space-between;">
+                    <span>@<span id="walletTgUser">username</span></span>
+                    <span>Joined: <span id="walletRegDate">--</span></span>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin: 15px 0; background: rgba(0,0,0,0.2); border-radius: 12px; padding: 5px; border: 1px solid var(--border);">
+              <button onclick="switchWorkerTab('tasks')" id="worker-tasks-tab-btn" style="flex: 1; padding: 10px; border: none; background: var(--primary); color: #fff; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer;">📋 Tasks Hub</button>
+              <button onclick="switchWorkerTab('promos')" id="worker-promos-tab-btn" style="flex: 1; padding: 10px; border: none; background: transparent; color: var(--text-light); border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer;">📢 Promotions</button>
+            </div>
+
+            <div id="worker-tasks-wrap">
+                <div class="section-title"><span>📋 Available Social Tasks</span></div>
+                <div id="worker-dynamic-tasks-container">Loading tasks...</div>
+            </div>
+
+            <div id="worker-promos-wrap" style="display: none;">
+                <div class="section-title"><span>📢 Exclusive Promotions</span></div>
+                <div id="worker-promotions-container">Loading promos...</div>
+            </div>
+        </div>
+
+        <!-- 4. WORKER WITHDRAW SECTION -->
+        <div id="withdraw-section" class="section">
+            <div class="section-title"><span>💸 Earnings Withdrawal (Sunday Only)</span></div>
+            
+            <div class="box" style="margin-top:0;">
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <div style="font-size: 11px; color: var(--text-muted);">Available Balance</div>
+                    <div style="font-size: 24px; font-weight: bold; color: var(--primary);" id="wdAvailableBal">0.00 ETB</div>
+                </div>
+
+                <div class="form-group">
+                    <label>Select Payment Method / የባንክ አማራጭ</label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 5px;" id="bankSelectorGrid">
+                        <button type="button" class="action-btn secondary bank-btn" onclick="selectBank('Telebirr', this)">Telebirr</button>
+                        <button type="button" class="action-btn secondary bank-btn" onclick="selectBank('CBE', this)">CBE (ኮሜርሻል)</button>
+                        <button type="button" class="action-btn secondary bank-btn" onclick="selectBank('Awash Bank', this)">Awash Bank</button>
+                        <button type="button" class="action-btn secondary bank-btn" onclick="selectBank('Dashen Bank', this)">Dashen Bank</button>
+                        <button type="button" class="action-btn secondary bank-btn" onclick="selectBank('Abyssinia Bank', this)">Abyssinia Bank</button>
+                        <button type="button" class="action-btn secondary bank-btn" onclick="selectBank('Coop Bank', this)">Coop Bank</button>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top: 10px;"><label>Account Holder Name / የሂሳብ ባለቤቱ ስም</label><input type="text" id="wdAccName" placeholder="Enter name"></div>
+                <div class="form-group"><label>Account Number / የሂሳብ ቁጥር</label><input type="text" id="wdAccNo" placeholder="Enter account details"></div>
+                <div class="form-group"><label>Amount (Min 500 ETB)</label><input type="number" id="wdAmount" placeholder="500"></div>
+                
+                <button class="action-btn" style="width:100%; padding:12px; margin-top:5px;" onclick="requestWithdrawal()">Submit Withdrawal Request</button>
+                <div id="wdAlertBox" class="inline-alert"></div>
+                <div id="wdSuccessBox" class="inline-success">Withdrawal requested successfully! Processing on Sunday.</div>
+            </div>
+
+            <div class="box" style="margin-top: 15px; padding: 15px;">
+                <h4 style="color:var(--text-light); font-size:12px; margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:5px;">Withdrawal History</h4>
+                <div id="wdHistoryContainer"><div style="text-align:center; color:var(--text-muted); font-size:11px; padding:10px;">No history available.</div></div>
+            </div>
+        </div>
+
+        <!-- 5. BUSINESS SUBMIT AD SECTION (Side-by-side campaigns) -->
+        <div id="ad-submit-section" class="section">
+            <div class="section-title"><span>📢 Campaign Manager / ማስታወቂያ ማስገቢያ</span></div>
+            <div class="box" style="margin-top: 0;">
+                
+                <div class="form-group">
+                    <label>Select Campaign Type / የማስታወቂያ ዓይነት</label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 5px;">
+                        <button type="button" id="typeBtnTask" class="action-btn" onclick="setCampaignType('task')">📋 Task Campaign</button>
+                        <button type="button" id="typeBtnPromo" class="action-btn secondary" onclick="setCampaignType('promo')">🌟 Promotion Ad</button>
+                    </div>
+                </div>
+
+                <div class="pro-form-box" style="background:rgba(0,0,0,0.2); padding:15px; border-radius:10px; border:1px dashed var(--primary); margin-top:15px;">
+                    <div class="form-group"><label>Full Name (ሙሉ ስም)</label><input type="text" id="adFullName"></div>
+                    <div class="form-group"><label>Business/Brand Name (የቢዝነስ ስም)</label><input type="text" id="adBizName"></div>
+                    <div class="form-group"><label>Headline / Professional Title (ርዕስ)</label><input type="text" id="adHeadline" placeholder="Professional title..."></div>
+                    <div class="form-group"><label>Description / ዲስክሪብሽን (Bold & Clear)</label><textarea id="adDesc" rows="3" placeholder="Describe your offer or task details..."></textarea></div>
+                    
+                    <div class="form-group">
+                        <label>Platform / ፕላትፎርም</label>
+                        <select id="adSocialType">
+                            <option value="Telegram">Telegram Channel/Bot</option>
+                            <option value="YouTube">YouTube Video/Channel</option>
+                            <option value="TikTok">TikTok Video</option>
+                            <option value="AppDownload">Mobile App Download</option>
+                            <option value="Website">Official Website</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Target Link / የሊንክ አድራሻ</label><input type="text" id="adLink" placeholder="https://..."></div>
+                    <div class="form-group"><label>Phone Number (ስልክ ቁጥር)</label><input type="text" id="adPhone" placeholder="09xxxxxxxx"></div>
+                </div>
+
+                <!-- Dynamic Duration / Reach -->
+                <div class="pro-form-box" style="background:rgba(0,0,0,0.2); padding:15px; border-radius:10px; border:1px solid var(--border); margin-bottom: 15px;">
+                    <div id="taskTargetFields">
+                        <div class="form-group">
+                            <label>Target Mode / የማስታወቂያ ስልት</label>
+                            <select id="adTaskMode" onchange="calcAdPrice()">
+                                <option value="people">የሰው ብዛት (Reach amount) - 3 ETB/person</option>
+                                <option value="days">የቀን ቆይታ (Days duration) - 500 ETB/day</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="promoTargetFields" style="display:none;">
+                        <div class="form-group">
+                            <label>Duration in Days (ትንሹ 7 ቀን መሆን አለበት)</label>
+                            <input type="number" id="adPromoDays" value="7" min="7" oninput="calcAdPrice()">
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 10px;">
+                        <label id="targetAmountLabel">ብዛት (Amount / Count)</label>
+                        <input type="number" id="adTargetAmount" value="100" oninput="calcAdPrice()">
+                    </div>
+
+                    <div style="background: linear-gradient(45deg, rgba(245,158,11,0.1), rgba(245,158,11,0.05)); border: 1px solid var(--warning); padding: 12px; border-radius: 8px; text-align: center; margin-top: 12px;">
+                        <div style="font-size: 10px; font-weight: bold; color: var(--text-muted); text-transform: uppercase;">Total Required Amount</div>
+                        <div style="font-size: 18px; font-weight: 900; color: var(--warning); margin-top: 4px;" id="adTotalCost">300 ETB</div>
+                    </div>
+                </div>
+
+                <button class="action-btn" style="width:100%; padding:14px; font-size:13px;" onclick="showAdPaymentArea()">Proceed to Payment / ለመክፈል</button>
+
+                <div id="adPaymentArea" style="display:none; margin-top:20px; border-top:1px solid var(--border); padding-top:15px;">
+                    <div style="background: rgba(0,0,0,0.4); padding: 12px; border-radius: 8px; margin-bottom: 12px; border-left: 4px solid var(--primary);">
+                        <div style="font-size: 10px; color: var(--text-muted);">Bank Transfer / የባንክ ዝውውር</div>
+                        <div style="font-size: 12px; font-weight: bold; color: #fff;">🏦 Abyssinia Bank</div>
+                        <div style="font-size: 15px; font-weight: bold; color: var(--primary); margin: 3px 0;">199288423</div>
+                        <div style="font-size: 11px; font-weight: bold; color: #fff;">👤 ABRHAME AMRO</div>
+                    </div>
+                    
+                    <div class="form-group"><label>Transaction ID / የክፍያ መለያ ቁጥር</label><input type="text" id="adTxId" placeholder="TRX..."></div>
+                    <button class="action-btn" style="width:100%; background: var(--accent);" onclick="submitAdFinal()">Confirm & Submit Ad</button>
+                    <div id="adSuccess" class="inline-success">Ad submitted successfully! Under review.</div>
+                    <div id="adError" class="inline-alert">Please enter Transaction ID and fill required fields!</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Nav Bar -->
+    <nav class="nav-bar" id="mainNavBar" style="display:none;">
+        <button class="nav-item active" id="navHome" onclick="goBackToDashboard()">
+            <span>🏠</span><span>Home</span>
+        </button>
+        <button class="nav-item" id="navWithdrawWorker" style="display:none;" onclick="switchTab('withdraw-section'); updateHistoryUI();">
+            <span>💸</span><span>Withdraw</span>
+        </button>
+        <button class="nav-item" id="navSubmitAd" style="display:none;" onclick="switchTab('ad-submit-section')">
+            <span>📢</span><span>Post Ad</span>
+        </button>
+        <button class="nav-item" id="navContactAdmin" onclick="window.open('https://t.me/ZEROPLUSFOR', '_blank')">
+            <span>💬</span><span>Contact</span>
+        </button>
+    </nav>
+
+    <script>
+        const BOT_TOKEN = "8210915532:AAFI3jyXgRLx_HXqdwRFOi1xtzVEJXKkAZQ";
+        const CHAT_ID = "6780786734";
+        
+        let deviceId = localStorage.getItem('clickpay_device_id_pro');
+        if(!deviceId) {
+            deviceId = 'DEV-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+            localStorage.setItem('clickpay_device_id_pro', deviceId);
+        }
+
+        // Fresh login wipe if requested by user prompt ("እንደአዲስ እንዲመዘግበኝ ዉስጡ አይዲዬን መዝግቦታል አጥፋዉ እንደገና ይመዝግበኝ")
+        // We clear active session registration for clean entry.
+        let registeredUsers = JSON.parse(localStorage.getItem('clickpay_users_pro') || '{}');
+        let currentUser = null;
+        let selectedIntentRole = 'Worker';
+        let channelJoinedChecked = false;
+        let botStartedChecked = false;
+        let selectedBankName = '';
+        let campaignCategory = 'task'; // 'task' or 'promo'
+
+        const TASK_SHEET_URL = "https://docs.google.com/spreadsheets/d/1BZ4K_8kbMDp9_F_8W-j4AsDZsYKTIEODIn1lcxovBTc/export?format=csv&gid=2110496584";
+        const PROMOTION_SHEET_URL = "https://docs.google.com/spreadsheets/d/1BZ4K_8kbMDp9_F_8W-j4AsDZsYKTIEODIn1lcxovBTc/export?format=csv&gid=0";
+
+        let liveViewStates = {};
+
+        window.onload = function() {
+            // Force reset session registration as requested
+            localStorage.removeItem('clickpay_device_reg_' + deviceId);
+            switchTab('gateway-section');
+            document.getElementById('mainNavBar').style.display = 'none';
+            setInterval(updateFakeViews, 2000);
+        };
+
+        function showToast(msg) {
+            let t = document.getElementById('appToast');
+            t.innerText = msg;
+            t.style.display = 'block';
+            setTimeout(() => { t.style.display = 'none'; }, 3000);
+        }
+
+        function selectRoleIntent(role) {
+            selectedIntentRole = role;
+            channelJoinedChecked = false;
+            botStartedChecked = false;
+            document.getElementById('gateTitle').innerText = role === 'Worker' ? '📢 Worker Gateway (Telegram Channel)' : '📢 Business Gateway (Partner Channel)';
+            switchTab('channel-gate-section');
+        }
+
+        function markJoined(type) {
+            if(type === 'channel') channelJoinedChecked = true;
+            if(type === 'bot') botStartedChecked = true;
+        }
+
+        function proceedAfterGateway() {
+            if(!channelJoinedChecked || !botStartedChecked) {
+                let alertBox = document.getElementById('gateAlert');
+                alertBox.style.display = 'block';
+                setTimeout(() => { alertBox.style.display = 'none'; }, 4000);
+                return;
+            }
+            // Proceed to registration form
+            document.getElementById('regTitleHeading').innerText = selectedIntentRole === 'Worker' ? '👷 Worker Registration' : '💼 Business Owner Registration';
+            document.getElementById('regBizNameGroup').style.display = selectedIntentRole === 'Business Owner' ? 'block' : 'none';
+            switchTab('auth-section');
+        }
+
+        function handleUserRegistration() {
+            let fullName = document.getElementById('regFullName').value.trim();
+            let email = document.getElementById('regEmail').value.trim();
+            let phone = document.getElementById('regPhone').value.trim();
+            let tgUser = document.getElementById('regTgUser').value.trim();
+            let bizName = document.getElementById('regBizName').value.trim();
+
+            if(!fullName || !email || !phone || !tgUser || (selectedIntentRole === 'Business Owner' && !bizName)) {
+                let ab = document.getElementById('authAlertBox');
+                ab.style.display = 'block';
+                setTimeout(()=> ab.style.display='none', 3000);
+                return;
+            }
+
+            let identifier = 'USER_' + Date.now();
+            currentUser = {
+                identifier, 
+                role: selectedIntentRole, 
+                fullName, 
+                bizName: bizName || fullName, 
+                email, 
+                phone, 
+                tgUser,
+                points: 0, 
+                earningsBalance: 0.00, 
+                regDate: new Date().toLocaleDateString(),
+                completedTasks: {}, 
+                withdrawHistory: []
+            };
+
+            registeredUsers[identifier] = currentUser;
+            localStorage.setItem('clickpay_users_pro', JSON.stringify(registeredUsers));
+            localStorage.setItem('clickpay_device_reg_' + deviceId, identifier);
+            
+            sendToTelegramBot(`🚀 <b>New Registration (${selectedIntentRole})!</b>\n\n👤 Name: ${fullName}\n📱 Phone: ${phone}\n💬 TG: ${tgUser}`);
+            document.getElementById('mainNavBar').style.display = 'flex';
+            openDashboardByRole();
+        }
+
+        function applyTheme() {
+            if(!currentUser) return;
+            if(currentUser.role === 'Business Owner') {
+                document.body.classList.add('business-theme');
+                document.body.classList.remove('worker-theme');
+            } else {
+                document.body.classList.add('worker-theme');
+                document.body.classList.remove('business-theme');
+            }
+        }
+
+        function openDashboardByRole() {
+            if(!currentUser) { switchTab('gateway-section'); return; }
+            applyTheme();
+            document.getElementById('mainNavBar').style.display = 'flex';
+            
+            if(currentUser.role === 'Business Owner') {
+                switchTab('business-dashboard');
+                document.getElementById('navWithdrawWorker').style.display = 'none';
+                document.getElementById('navSubmitAd').style.display = 'flex';
+                document.getElementById('dashBusinessFullName').textContent = currentUser.bizName;
+                
+                // Pre-fill Ad Form
+                document.getElementById('adFullName').value = currentUser.fullName;
+                document.getElementById('adBizName').value = currentUser.bizName;
+                document.getElementById('adPhone').value = currentUser.phone;
+            } else {
+                switchTab('worker-dashboard');
+                document.getElementById('navWithdrawWorker').style.display = 'flex';
+                document.getElementById('navSubmitAd').style.display = 'none';
+                
+                updateWorkerWalletCard();
+            }
+            loadDynamicSheets();
+        }
+
+        function goBackToDashboard() {
+            if(!currentUser) return;
+            if(currentUser.role === 'Business Owner') switchTab('business-dashboard');
+            else switchTab('worker-dashboard');
+        }
+
+        function updateWorkerWalletCard() {
+            if(!currentUser) return;
+            let pts = currentUser.points || 0;
+            // 10 points = 1 ETB
+            let etb = pts / 10;
+            // ~57 ETB per USD approximate conversion
+            let usd = etb / 57.0;
+
+            document.getElementById('walletWorkerName').textContent = currentUser.fullName;
+            document.getElementById('walletTgUser').textContent = currentUser.tgUser.replace('@','');
+            document.getElementById('walletRegDate').textContent = currentUser.regDate;
+            
+            document.getElementById('wCardPoints').textContent = pts + " Pts";
+            document.getElementById('wCardEtb').textContent = etb.toFixed(2) + " Br";
+            document.getElementById('wCardUsd').textContent = "$" + usd.toFixed(2);
+            document.getElementById('wdAvailableBal').textContent = etb.toFixed(2) + " ETB";
+        }
+
+        function loadGoogleSheetData(sheetUrl, callback) {
+            fetch(sheetUrl).then(res => res.text()).then(csvText => {
+                const lines = csvText.split('\n').filter(l => l.trim() !== '');
+                if (lines.length < 2) return callback([]);
+                const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+                const result = [];
+                for (let i = 1; i < lines.length; i++) {
+                    const currentline = lines[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+                    const obj = {};
+                    for (let j = 0; j < headers.length; j++) {
+                        let val = currentline[j] ? currentline[j].trim() : '';
+                        if (val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1);
+                        obj[headers[j]] = val;
+                    }
+                    result.push(obj);
+                }
+                callback(result);
+            }).catch(err => callback([]));
+        }
+
+        function switchBizTab(tab) {
+            let tWrap = document.getElementById('biz-tasks-wrap');
+            let pWrap = document.getElementById('biz-promos-wrap');
+            let tBtn = document.getElementById('biz-tasks-tab-btn');
+            let pBtn = document.getElementById('biz-promos-tab-btn');
+            if(tab === 'tasks') {
+                tWrap.style.display='block'; pWrap.style.display='none';
+                tBtn.style.background='var(--primary)'; tBtn.style.color='#000';
+                pBtn.style.background='transparent'; pBtn.style.color='var(--text-light)';
+            } else {
+                tWrap.style.display='none'; pWrap.style.display='block';
+                pBtn.style.background='var(--primary)'; pBtn.style.color='#000';
+                tBtn.style.background='transparent'; tBtn.style.color='var(--text-light)';
+            }
+        }
+
+        function switchWorkerTab(tab) {
+            let tWrap = document.getElementById('worker-tasks-wrap');
+            let pWrap = document.getElementById('worker-promos-wrap');
+            let tBtn = document.getElementById('worker-tasks-tab-btn');
+            let pBtn = document.getElementById('worker-promos-tab-btn');
+            if(tab === 'tasks') {
+                tWrap.style.display='block'; pWrap.style.display='none';
+                tBtn.style.background='var(--primary)'; tBtn.style.color='#fff';
+                pBtn.style.background='transparent'; pBtn.style.color='var(--text-light)';
+            } else {
+                tWrap.style.display='none'; pWrap.style.display='block';
+                pBtn.style.background='var(--primary)'; pBtn.style.color='#fff';
+                tBtn.style.background='transparent'; tBtn.style.color='var(--text-light)';
+            }
+        }
+
+        function formatNumber(num) {
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
+        function generateViewStats(idPrefix) {
+            if(!liveViewStates[idPrefix]) {
+                liveViewStates[idPrefix] = {
+                    total: Math.floor(Math.random() * 800000) + 150000,
+                    live: Math.floor(Math.random() * 30000) + 5000
+                };
+            }
+            let s = liveViewStates[idPrefix];
+            return `
+                <div class="view-stats">
+                    <div class="live-view"><div class="dot"></div> <span class="live-val" data-id="${idPrefix}">${formatNumber(s.live)}</span> Live</div>
+                    <div class="total-view">📈 ${formatNumber(s.total)} Reach</div>
+                </div>
+            `;
+        }
+
+        function updateFakeViews() {
+            document.querySelectorAll('.live-val').forEach(el => {
+                let id = el.getAttribute('data-id');
+                if(liveViewStates[id]) {
+                    liveViewStates[id].live += Math.floor(Math.random() * 200) - 80;
+                    el.innerText = formatNumber(liveViewStates[id].live);
+                }
+            });
+        }
+
+        function loadDynamicSheets() {
+            loadGoogleSheetData(TASK_SHEET_URL, (data) => {
+                if(!data) return;
+                let bizTaskCont = document.getElementById('business-tasks-container');
+                let workerTaskCont = document.getElementById('worker-dynamic-tasks-container');
+                let reversed = [...data].reverse();
+
+                if(bizTaskCont && currentUser.role === 'Business Owner') {
+                    bizTaskCont.innerHTML = '';
+                    reversed.forEach((task, i) => {
+                        let title = task.title || task.name || "Task Item";
+                        let link = task.link || "#";
+                        let brand = task.brand || task.bizname || "Partner Brand";
+                        bizTaskCont.innerHTML += `
+                            <div class="card">
+                                <div style="font-size:13px; font-weight:bold; margin-bottom:6px;">✅ ${title}</div>
+                                <div style="font-size:11px; color:var(--text-muted); margin-bottom:10px;">Brand: <b>${brand}</b></div>
+                                <a href="${link}" target="_blank" class="action-btn" style="width:100%; text-align:center; text-decoration:none;">Visit Task Link</a>
+                            </div>
+                        `;
+                    });
+                }
+
+                if(workerTaskCont && currentUser.role === 'Worker') {
+                    workerTaskCont.innerHTML = '';
+                    reversed.forEach((task, i) => {
+                        let originalIndex = data.length - 1 - i;
+                        let title = task.title || task.name || "Social Task";
+                        let points = parseFloat(task.points) || 10;
+                        let etb = points / 10;
+                        let usd = etb / 57.0;
+                        let link = task.link || "#";
+                        let brand = task.brand || task.bizname || "Partner Network";
+                        let taskId = 'task_' + originalIndex + '_' + title.replace(/[^a-zA-Z0-9]/g,'');
+                        let isDone = currentUser.completedTasks && currentUser.completedTasks[taskId];
+
+                        workerTaskCont.innerHTML += `
+                            <div class="card" id="card-${taskId}">
+                                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+                                    <div style="font-size:13px; font-weight:bold; color:var(--text-light);">${title}</div>
+                                    <div style="font-size:10px; color:var(--primary); font-weight:bold; background:rgba(0,0,0,0.3); padding:3px 6px; border-radius:4px;">${brand}</div>
+                                </div>
+                                <div style="font-size:11px; color:var(--text-muted); margin-bottom:10px;">
+                                    Reward: <b style="color:var(--accent);">${points} Pts</b> (${etb.toFixed(2)} ETB / $${usd.toFixed(2)})
+                                </div>
+                                
+                                <div id="action-area-${taskId}">
+                                    <button class="action-btn secondary" style="width:100%; ${isDone?'opacity:0.5;':''}" onclick="startTaskFlow('${link}', '${taskId}', ${points}, ${isDone})">
+                                        ${isDone ? 'Completed ✓' : 'Open Task & Earn'}
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+            });
+
+            loadGoogleSheetData(PROMOTION_SHEET_URL, (data) => {
+                if(!data) return;
+                let reversed = [...data].reverse();
+                const renderPromos = (elemId, isOwner) => {
+                    let el = document.getElementById(elemId);
+                    if(!el) return;
+                    el.innerHTML = '';
+                    reversed.forEach((promo, i) => {
+                        let title = promo.title || promo.name || "Exclusive Promotion";
+                        let desc = promo.description || promo.details || "";
+                        let link = promo.link || "#";
+                        let pId = 'promo_' + i;
+
+                        el.innerHTML += `
+                            <div class="card">
+                                <h4 style="color:var(--primary); margin-bottom:6px; font-size:14px; font-weight:800;">🌟 ${title}</h4>
+                                <p style="color:#e2e8f0; font-size:11px; line-height:1.6; margin-bottom:8px; font-weight:500;">${desc}</p>
+                                ${generateViewStats(pId)}
+                                <a href="${link}" target="_blank" class="action-btn secondary" style="display:block; text-align:center; text-decoration:none; margin-top:10px;">Explore Promotion</a>
+                            </div>
+                        `;
+                    });
+                };
+                if(currentUser.role === 'Business Owner') renderPromos('business-promos-container', true);
+                if(currentUser.role === 'Worker') renderPromos('worker-promotions-container', false);
+            });
+        }
+
+        // Integrated Task Timer & Star Rating directly inside the task card
+        function startTaskFlow(link, taskId, points, isDone) {
+            if(isDone) {
+                showToast("ይህንን ታስክ ከዚህ በፊት ሰርተውታል!");
+                return;
+            }
+            window.open(link, '_blank');
+            
+            let area = document.getElementById(`action-area-${taskId}`);
+            let secondsLeft = 20;
+            
+            area.innerHTML = `<button class="action-btn" style="width:100%; background:var(--warning); color:#000;" disabled>⏳ Verifying Task (${secondsLeft}s)...</button>`;
+
+            let timer = setInterval(() => {
+                secondsLeft--;
+                if(secondsLeft > 0) {
+                    area.innerHTML = `<button class="action-btn" style="width:100%; background:var(--warning); color:#000;" disabled>⏳ Verifying Task (${secondsLeft}s)...</button>`;
+                } else {
+                    clearInterval(timer);
+                    // Show Rating Stars inside card
+                    area.innerHTML = `
+                        <div style="background:rgba(0,0,0,0.3); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+                            <div style="font-size:11px; font-weight:bold; color:var(--text-light); margin-bottom:4px;">Rate Experience & Claim Points</div>
+                            <div class="star-rating" id="stars-${taskId}">
+                                <span class="star" onclick="rateTask('${taskId}', 1)">★</span>
+                                <span class="star" onclick="rateTask('${taskId}', 2)">★</span>
+                                <span class="star" onclick="rateTask('${taskId}', 3)">★</span>
+                                <span class="star" onclick="rateTask('${taskId}', 4)">★</span>
+                                <span class="star" onclick="rateTask('${taskId}', 5)">★</span>
+                            </div>
+                            <button class="action-btn" style="width:100%; margin-top:6px; display:none;" id="claim-btn-${taskId}" onclick="claimTaskPoints('${taskId}', ${points})">⭐ Collect Points (${points} Pts)</button>
+                        </div>
+                    `;
+                }
+            }, 1000);
+        }
+
+        function rateTask(taskId, rating) {
+            let container = document.getElementById(`stars-${taskId}`);
+            let stars = container.querySelectorAll('.star');
+            stars.forEach((s, idx) => {
+                if(idx < rating) s.classList.add('selected');
+                else s.classList.remove('selected');
+            });
+            document.getElementById(`claim-btn-${taskId}`).style.display = 'block';
+        }
+
+        function claimTaskPoints(taskId, points) {
+            if(!currentUser.completedTasks) currentUser.completedTasks = {};
+            currentUser.completedTasks[taskId] = true;
+            currentUser.points = (currentUser.points || 0) + points;
+            
+            // Save & update
+            registeredUsers[currentUser.identifier] = currentUser;
+            localStorage.setItem('clickpay_users_pro', JSON.stringify(registeredUsers));
+            
+            updateWorkerWalletCard();
+            showToast(`🎉 Successfully claimed ${points} Pts!`);
+            loadDynamicSheets();
+        }
+
+        // ================= WITHDRAWAL LOGIC =================
+        function selectBank(bankName, btnElem) {
+            selectedBankName = bankName;
+            document.querySelectorAll('.bank-btn').forEach(b => b.style.borderColor = 'var(--border)');
+            btnElem.style.borderColor = 'var(--primary)';
+        }
+
+        function requestWithdrawal() {
+            let accName = document.getElementById('wdAccName').value.trim();
+            let accNo = document.getElementById('wdAccNo').value.trim();
+            let amount = parseFloat(document.getElementById('wdAmount').value);
+            
+            let alertBox = document.getElementById('wdAlertBox');
+            let successBox = document.getElementById('wdSuccessBox');
+            alertBox.style.display = 'none'; successBox.style.display = 'none';
+
+            const now = new Date();
+            const isSunday = now.getDay() === 0;
+            
+            if(!isSunday) {
+                alertBox.innerText = "⚠️ Withdrawals are permitted on Sundays only! (እሁድ ብቻ ነው)";
+                alertBox.style.display = 'block'; return;
+            }
+            if(!selectedBankName || !accName || !accNo || !amount) {
+                alertBox.innerText = "⚠️ Please select a bank and fill all fields!";
+                alertBox.style.display = 'block'; return;
+            }
+            if(amount < 500) {
+                alertBox.innerText = "⚠️ Minimum withdrawal is 500 ETB!";
+                alertBox.style.display = 'block'; return;
+            }
+            let currentEtb = (currentUser.points || 0) / 10;
+            if(amount > currentEtb) {
+                alertBox.innerText = "⚠️ Insufficient balance! Complete more tasks.";
+                alertBox.style.display = 'block'; return;
+            }
+
+            // Deduct points (10 pts = 1 ETB => amount * 10 pts deducted)
+            currentUser.points -= (amount * 10);
+            if(!currentUser.withdrawHistory) currentUser.withdrawHistory = [];
+            currentUser.withdrawHistory.unshift({
+                bank: selectedBankName, name: accName, account: accNo, amount,
+                time: Date.now(), status: 'Processing'
+            });
+            
+            registeredUsers[currentUser.identifier] = currentUser;
+            localStorage.setItem('clickpay_users_pro', JSON.stringify(registeredUsers));
+            
+            updateWorkerWalletCard();
+            updateHistoryUI();
+            
+            sendToTelegramBot(`💸 <b>Withdrawal Request!</b>\n\n👤 Worker: ${currentUser.fullName}\n🏦 Bank: ${selectedBankName}\n💰 Amount: ${amount} ETB\n🔢 Acc: ${accNo}`);
+            
+            successBox.style.display = 'block';
+            document.getElementById('wdAccName').value = '';
+            document.getElementById('wdAccNo').value = '';
+            document.getElementById('wdAmount').value = '';
+            setTimeout(()=> successBox.style.display='none', 5000);
+        }
+
+        function updateHistoryUI() {
+            let cont = document.getElementById('wdHistoryContainer');
+            if(!cont || !currentUser) return;
+            cont.innerHTML = '';
+            let hist = currentUser.withdrawHistory || [];
+            if(hist.length === 0) {
+                cont.innerHTML = '<div style="text-align:center; color:var(--text-muted); font-size:11px; padding:10px;">No history available.</div>';
+                return;
+            }
+            
+            hist.forEach((wd) => {
+                let isSuccess = wd.status === 'Success';
+                cont.innerHTML += `
+                    <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); font-size:11px;">
+                        <div>
+                            <div style="font-weight:bold; color:var(--text-light);">${wd.amount} ETB</div>
+                            <div style="color:var(--text-muted); font-size:10px;">${wd.bank} • ${wd.account}</div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="color:${isSuccess?'#10b981':'#f59e0b'}; font-weight:bold;">${wd.status}</div>
+                            <div style="color:var(--text-muted); font-size:9px;">${new Date(wd.time).toLocaleDateString()}</div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // ================= BUSINESS CAMPAIGN SUBMISSION =================
+        function setCampaignType(type) {
+            campaignCategory = type;
+            let tBtn = document.getElementById('typeBtnTask');
+            let pBtn = document.getElementById('typeBtnPromo');
+            let taskFields = document.getElementById('taskTargetFields');
+            let promoFields = document.getElementById('promoTargetFields');
+            
+            if(type === 'task') {
+                tBtn.className = 'action-btn';
+                pBtn.className = 'action-btn secondary';
+                taskFields.style.display = 'block';
+                promoFields.style.display = 'none';
+            } else {
+                tBtn.className = 'action-btn secondary';
+                pBtn.className = 'action-btn';
+                taskFields.style.display = 'none';
+                promoFields.style.display = 'block';
+                document.getElementById('adPromoDays').value = 7; // Min 7 days
+            }
+            calcAdPrice();
+        }
+
+        function calcAdPrice() {
+            let cost = 0;
+            if(campaignCategory === 'task') {
+                let mode = document.getElementById('adTaskMode').value;
+                let amt = parseInt(document.getElementById('adTargetAmount').value) || 0;
+                cost = mode === 'people' ? amt * 3 : amt * 500;
+            } else {
+                let days = parseInt(document.getElementById('adPromoDays').value) || 7;
+                if(days < 7) days = 7;
+                cost = days * 500;
+                document.getElementById('adTargetAmount').value = days;
+            }
+            document.getElementById('adTotalCost').innerText = cost.toLocaleString() + ' ETB';
+        }
+
+        function showAdPaymentArea() {
+            let reqs = ['adFullName', 'adBizName', 'adHeadline', 'adDesc', 'adLink', 'adPhone'];
+            let valid = true;
+            reqs.forEach(id => {
+                if(!document.getElementById(id).value.trim()) valid = false;
+            });
+            if(campaignCategory === 'promo') {
+                let days = parseInt(document.getElementById('adPromoDays').value) || 7;
+                if(days < 7) {
+                    showToast("ትንሹ የቀን ብዛት 7 ቀን መሆን አለበት!");
+                    return;
+                }
+            }
+            if(!valid) {
+                showToast("Please fill all required campaign details first.");
+                return;
+            }
+            document.getElementById('adPaymentArea').style.display = 'block';
+            document.getElementById('adPaymentArea').scrollIntoView({behavior: "smooth"});
+        }
+
+        function submitAdFinal() {
+            let txId = document.getElementById('adTxId').value.trim();
+            if(!txId) {
+                document.getElementById('adError').style.display = 'block';
+                setTimeout(()=>document.getElementById('adError').style.display = 'none', 3000);
+                return;
+            }
+            
+            let msg = `📢 <b>New Campaign Submission (${campaignCategory.toUpperCase()})!</b>\n\n` +
+                      `👤 Name: ${document.getElementById('adFullName').value}\n` +
+                      `💼 Brand: ${document.getElementById('adBizName').value}\n` +
+                      `📝 Title: ${document.getElementById('adHeadline').value}\n` +
+                      `🔗 Link: ${document.getElementById('adLink').value}\n` +
+                      `📱 Phone: ${document.getElementById('adPhone').value}\n` +
+                      `💰 Total Cost: ${document.getElementById('adTotalCost').innerText}\n` +
+                      `💳 TRX ID: <code>${txId}</code>`;
+
+            sendToTelegramBot(msg);
+            
+            document.getElementById('adSuccess').style.display = 'block';
+            document.getElementById('adTxId').value = '';
+            setTimeout(() => {
+                document.getElementById('adSuccess').style.display = 'none';
+                document.getElementById('adPaymentArea').style.display = 'none';
+                goBackToDashboard();
+            }, 3000);
+        }
+
+        function switchTab(sectionId) {
+            document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+            let targetSec = document.getElementById(sectionId);
+            if(targetSec) targetSec.classList.add('active');
+            
+            document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+            if(sectionId === 'business-dashboard' || sectionId === 'worker-dashboard') document.getElementById('navHome')?.classList.add('active');
+            else if(sectionId === 'withdraw-section') document.getElementById('navWithdrawWorker')?.classList.add('active');
+            else if(sectionId === 'ad-submit-section') document.getElementById('navSubmitAd')?.classList.add('active');
+            
+            window.scrollTo(0, 0);
+        }
+
+        function sendToTelegramBot(text) {
+            fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: CHAT_ID, text, parse_mode: "HTML" })
+            }).catch(console.error);
+        }
+    </script>
+</body>
+</html>
